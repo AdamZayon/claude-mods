@@ -18,17 +18,38 @@ function progresso(ts: Tarefa[]) {
   return { total, feitas, pct, atual: ts.find(t => t.status === 'in_progress') }
 }
 
-// barra com um brilho que corre pela parte preenchida
-function barra(pct: number, frame: number) {
+// paleta Cara Nova
+const AZUL = '#1F4BFF'
+const ROXO = '#734BFF'
+const ROSA = '#FF4FA3'
+const CINZA = '#9AA3B5'
+
+const hex = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) as [number, number, number]
+const mistura = (a: string, b: string, t: number) => {
+  const x = hex(a), y = hex(b)
+  return '#' + x.map((v, i) => Math.round(v + ((y[i] ?? v) - v) * t).toString(16).padStart(2, '0')).join('')
+}
+
+// mesmo degradê do logo: azul → roxo → rosa
+const degrade = (t: number) => (t < 0.5 ? mistura(AZUL, ROXO, t * 2) : mistura(ROXO, ROSA, (t - 0.5) * 2))
+
+// pixels da barra: degradê azul → rosa, com um brilho que corre pelos preenchidos
+type Celula = { ch: string; cor: string }
+function barra(pct: number, frame: number): Celula[] {
   const cheio = Math.round((pct / 100) * LARGURA)
-  const brilho = cheio > 0 ? frame % (cheio + 4) : -1
-  let s = ''
+  const brilho = cheio > 0 && pct < 100 ? frame % (cheio + 4) : -1
+  const celulas: Celula[] = []
   for (let i = 0; i < LARGURA; i++) {
-    if (i < cheio) s += i === brilho ? '▓' : '█'
-    else if (i === cheio && pct < 100) s += frame % 2 ? '▒' : '░'
-    else s += '░'
+    if (i < cheio) {
+      const base = degrade(LARGURA > 1 ? i / (LARGURA - 1) : 0)
+      celulas.push({ ch: '■', cor: i === brilho ? mistura(base, '#FFFFFF', 0.55) : base })
+    } else if (i === cheio && pct < 100) {
+      celulas.push({ ch: '■', cor: mistura(CINZA, AZUL, frame % 6 < 3 ? 0.15 : 0.5) })
+    } else {
+      celulas.push({ ch: '■', cor: CINZA })
+    }
   }
-  return { cheio: s.slice(0, cheio), resto: s.slice(cheio) }
+  return celulas
 }
 
 const icone = (s: Status, frame: number) =>
@@ -118,9 +139,9 @@ export const register: Register = on => {
 
     const frame = await read($, frameA)
     const { total, feitas, pct, atual } = progresso(ts)
-    const { cheio, resto } = barra(pct, frame)
+    const celulas = barra(pct, frame)
     const pronto = feitas === total
-    const cor = pronto ? 'success' : 'claude'
+    const cor = pronto ? ROSA : AZUL
     const { Box, Text, Button, Progress } = $.ui.resolve(e)
     const terminal = e.surface === 'terminal'
 
@@ -128,22 +149,23 @@ export const register: Register = on => {
       <Box flexDirection="column">
         <Box>
           {terminal ? (
-            <Text color={cor}>{cheio}<Text color="subtle">{resto}</Text></Text>
+            <Text>{celulas.map((c, i) => <Text key={String(i)} color={c.cor}>{c.ch}</Text>)}</Text>
           ) : (
             <Box width={LARGURA}>
               <Progress label="Progresso das tarefas" value={pct} max={100} valueText={`${feitas} de ${total}`} color={cor} />
             </Box>
           )}
           <Text bold color={cor}> {String(pct).padStart(3)}% </Text>
-          <Text color="inactive">({feitas}/{total}) </Text>
+          <Text color={CINZA}>({feitas}/{total}) </Text>
           <Button key="limpar" label="Limpar" onPress={() => update($, tarefasA, () => [])} />
         </Box>
-        <Text bold color={pronto ? 'success' : 'claude'}>
+        <Text bold color={pronto ? ROSA : AZUL}>
           {pronto ? '✨ Tudo concluído!' : atual ? `${SPIN[frame % SPIN.length]} ${atual.ativo}` : '⏸ aguardando próxima tarefa'}
         </Text>
         {ts.map(t => (
-          <Text key={t.id} color={t.status === 'completed' ? 'success' : t.status === 'in_progress' ? 'claude' : 'inactive'} strikethrough={t.status === 'completed'}>
-            {'  '}{icone(t.status, frame)} {t.titulo}
+          <Text key={t.id} color={t.status === 'completed' ? ROSA : t.status === 'in_progress' ? AZUL : CINZA}>
+            {'  '}{icone(t.status, frame)}{' '}
+            <Text strikethrough={t.status === 'completed'}>{t.titulo}</Text>
           </Text>
         ))}
       </Box>

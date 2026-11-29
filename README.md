@@ -1,6 +1,6 @@
 # barra-progresso
 
-Mod para o Claude Code que mostra uma barra de progresso animada das tarefas do Claude, nas cores do próprio tema do Claude (laranja enquanto trabalha, verde quando termina).
+Mod para o Claude Code que mostra uma barra de progresso animada das tarefas do Claude, nas cores da Cara Nova: pixels em degradê azul → roxo → rosa, como no logo.
 
 - Faixa acima do prompt com barra, porcentagem e contagem (`75% (3/4)`)
 - Tarefa atual com spinner animado e checklist completo (✔ feita, spinner em andamento, ○ pendente)
